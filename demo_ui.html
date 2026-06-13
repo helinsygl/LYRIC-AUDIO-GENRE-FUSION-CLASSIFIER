@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Music Genre Intelligence — Multimodal Classifier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: rgba(255, 255, 255, 0.03);
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #e8e6f0;
+      --muted: #6b6880;
+      --purple: #7b5fe8;
+      --purple-light: #b8a8ff;
+      --teal: #4ecdc4;
+      --amber: #ffaa64;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      font-family: 'Syne', sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .gc-root {
+      min-height: 100vh;
+      position: relative;
+      isolation: isolate;
+    }
+
+    .gc-grid-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(120, 100, 255, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(120, 100, 255, 0.06) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    .gc-glow {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .gc-glow-a {
+      width: 420px;
+      height: 420px;
+      top: -120px;
+      left: -80px;
+      background: rgba(123, 95, 232, 0.14);
+    }
+
+    .gc-glow-b {
+      width: 360px;
+      height: 360px;
+      bottom: -100px;
+      right: -60px;
+      background: rgba(78, 205, 196, 0.1);
+    }
+
+    .gc-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .gc-header {
+      padding: 28px 24px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .gc-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .gc-logo-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--purple), var(--teal));
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(123, 95, 232, 0.25);
+    }
+
+    .gc-logo-text {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #9d9aae;
+    }
+
+    .gc-header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .gc-badge {
+      background: rgba(78, 205, 196, 0.12);
+      border: 1px solid rgba(78, 205, 196, 0.3);
+      color: var(--teal);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 999px;
+    }
+
+    .gc-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .gc-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #555;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    .gc-status-dot.online {
+      background: var(--teal);
+      box-shadow: 0 0 8px rgba(78, 205, 196, 0.6);
+    }
+
+    .gc-status-dot.offline {
+      background: #e24b4a;
+      box-shadow: 0 0 8px rgba(226, 75, 74, 0.4);
+    }
+
+    .gc-hero {
+      padding: 36px 24px 20px;
+      text-align: center;
+    }
+
+    .gc-title {
+      font-size: clamp(30px, 6vw, 50px);
+      font-weight: 800;
+      line-height: 1.06;
+      letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #ffffff 0%, #c4b8ff 50%, var(--teal) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 14px;
+    }
+
+    .gc-subtitle {
+      font-size: 15px;
+      color: var(--muted);
+      max-width: 520px;
+      margin: 0 auto;
+      line-height: 1.65;
+    }
+
+    .gc-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 24px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .gc-tab {
+      padding: 9px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: 'Syne', sans-serif;
+    }
+
+    .gc-tab.active {
+      background: rgba(123, 95, 232, 0.2);
+      border-color: rgba(123, 95, 232, 0.5);
+      color: var(--purple-light);
+    }
+
+    .gc-tab:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.04);
+      color: #a09cb8;
+    }
+
+    .gc-content {
+      padding: 0 20px 48px;
+    }
+
+    .gc-panel { display: none; animation: fadeIn 0.25s ease; }
+    .gc-panel.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .gc-section-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #4a4760;
+      margin-bottom: 12px;
+    }
+
+    .gc-input-area {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 14px;
+    }
+
+    .gc-input-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #5a5770;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .gc-input-label span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--purple);
+      display: inline-block;
+    }
+
+    .gc-textarea {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: var(--text);
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      resize: vertical;
+      min-height: 110px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .gc-textarea:focus {
+      border-color: rgba(123, 95, 232, 0.5);
+      box-shadow: 0 0 0 3px rgba(123, 95, 232, 0.12);
+    }
+
+    .gc-textarea::placeholder { color: #3d3a50; }
+
+    .gc-file-drop {
+      border: 1px dashed rgba(123, 95, 232, 0.35);
+      border-radius: 12px;
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: rgba(123, 95, 232, 0.03);
+    }
+
+    .gc-file-drop:hover,
+    .gc-file-drop.dragover {
+      border-color: rgba(123, 95, 232, 0.65);
+      background: rgba(123, 95, 232, 0.07);
+    }
+
+    .gc-file-icon {
+      font-size: 26px;
+      margin-bottom: 8px;
+      font-family: 'DM Mono', monospace;
+      color: var(--purple);
+      font-weight: 500;
+    }
+
+    .gc-file-text {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .gc-file-text strong { color: #9d8fff; }
+
+    .gc-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .gc-mono {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: #3d3a50;
+    }
+
+    .gc-btn-ghost {
+      font-family: 'Syne', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 8px 14px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .gc-btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .gc-audio-player {
+      display: none;
+      width: 100%;
+      margin-top: 14px;
+      border-radius: 8px;
+      outline: none;
+      filter: invert(0.88) hue-rotate(180deg);
+    }
+
+    .gc-select {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.2s;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236b6880' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 16px center;
+      padding-right: 40px;
+    }
+
+    .gc-select:focus { border-color: rgba(123, 95, 232, 0.5); }
+
+    .gc-predict-btn {
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, var(--purple), var(--teal));
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+      box-shadow: 0 8px 28px rgba(123, 95, 232, 0.25);
+    }
+
+    .gc-predict-btn:hover:not(:disabled) {
+      opacity: 0.92;
+      box-shadow: 0 10px 32px rgba(123, 95, 232, 0.35);
+    }
+
+    .gc-predict-btn:active:not(:disabled) { transform: scale(0.99); }
+    .gc-predict-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+    .gc-result-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 20px;
+      padding: 26px;
+      margin-top: 20px;
+      display: none;
+    }
+
+    .gc-result-card.visible {
+      display: block;
+      animation: fadeIn 0.35s ease;
+    }
+
+    .gc-result-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .gc-result-genre {
+      font-size: clamp(26px, 5vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #fff, #c4b8ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.1;
+    }
+
+    .gc-result-desc {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+      line-height: 1.5;
+      max-width: 420px;
+    }
+
+    .gc-confidence-ring {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+    }
+
+    .gc-ring-svg { transform: rotate(-90deg); }
+
+    .gc-ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.06);
+      stroke-width: 5;
+    }
+
+    .gc-ring-fill {
+      fill: none;
+      stroke-width: 5;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s ease;
+    }
+
+    .gc-ring-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gc-ring-pct {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1;
+    }
+
+    .gc-ring-label {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #5a5770;
+    }
+
+    .gc-genre-icon {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .gc-bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .gc-bar-item {
+      display: grid;
+      grid-template-columns: minmax(90px, 140px) 1fr 46px;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .gc-bar-name {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: #9d9aae;
+      text-align: right;
+      line-height: 1.3;
+    }
+
+    .gc-bar-name.top { color: #c4b8ff; }
+
+    .gc-bar-track {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .gc-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 1s ease;
+      width: 0;
+    }
+
+    .gc-bar-pct {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .gc-bar-pct.top { color: #9d8fff; font-weight: 500; }
+
+    .gc-modality-chips {
+      display: flex;
+      gap: 8px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .gc-chip {
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .gc-chip.audio {
+      background: rgba(78, 205, 196, 0.1);
+      border: 1px solid rgba(78, 205, 196, 0.25);
+      color: var(--teal);
+    }
+
+    .gc-chip.lyric {
+      background: rgba(123, 95, 232, 0.1);
+      border: 1px solid rgba(123, 95, 232, 0.3);
+      color: var(--purple-light);
+    }
+
+    .gc-chip.fusion {
+      background: rgba(255, 165, 100, 0.1);
+      border: 1px solid rgba(255, 165, 100, 0.25);
+      color: var(--amber);
+    }
+
+    .gc-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .gc-metric-card {
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 18px 14px;
+      text-align: center;
+    }
+
+    .gc-metric-val {
+      font-size: clamp(22px, 4vw, 28px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .gc-metric-val.green { color: var(--teal); }
+    .gc-metric-val.purple { color: var(--purple-light); }
+    .gc-metric-val.amber { color: var(--amber); }
+
+    .gc-metric-lbl {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #4a4760;
+    }
+
+    .gc-model-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .gc-model-row {
+      display: grid;
+      grid-template-columns: 1fr minmax(120px, 160px) 64px;
+      gap: 12px;
+      align-items: center;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 12px;
+      transition: all 0.2s;
+    }
+
+    .gc-model-row:hover {
+      background: rgba(123, 95, 232, 0.06);
+      border-color: rgba(123, 95, 232, 0.2);
+    }
+
+    .gc-model-row.best {
+      border-color: rgba(78, 205, 196, 0.3);
+      background: rgba(78, 205, 196, 0.05);
+    }
+
+    .gc-model-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #c8c5d8;
+    }
+
+    .gc-model-tag {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-top: 3px;
+    }
+
+    .gc-model-bar-track {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .gc-model-bar-fill { height: 100%; border-radius: 2px; }
+
+    .gc-model-desc {
+      font-size: 10px;
+      color: #4a4760;
+      margin-top: 4px;
+    }
+
+    .gc-model-acc {
+      font-family: 'DM Mono', monospace;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: right;
+      color: #9d9aae;
+    }
+
+    .gc-model-acc.best { color: var(--teal); }
+
+    .gc-flow-wrapper {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 20px;
+      overflow-x: auto;
+    }
+
+    .gc-flow-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #4a4760;
+      margin-bottom: 18px;
+      text-align: center;
+    }
+
+    .gc-samples-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .gc-sample-btn {
+      padding: 11px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: 'Syne', sans-serif;
+      text-align: left;
+    }
+
+    .gc-sample-btn:hover {
+      background: rgba(123, 95, 232, 0.08);
+      border-color: rgba(123, 95, 232, 0.3);
+      transform: translateY(-1px);
+    }
+
+    .gc-sample-btn.selected {
+      border-color: rgba(78, 205, 196, 0.4);
+      background: rgba(78, 205, 196, 0.08);
+    }
+
+    .gc-sample-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: #c8c5d8;
+      margin-bottom: 3px;
+    }
+
+    .gc-sample-genre {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #5a5770;
+      line-height: 1.3;
+    }
+
+    .gc-spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .gc-waveform {
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      margin-bottom: 10px;
+    }
+
+    .gc-wave-bar {
+      width: 3px;
+      background: linear-gradient(to top, var(--purple), var(--teal));
+      border-radius: 2px;
+      animation: waveAnim 1.2s ease-in-out infinite;
+    }
+
+    @keyframes waveAnim {
+      0%, 100% { transform: scaleY(0.3); }
+      50% { transform: scaleY(1); }
+    }
+
+    .loading-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 10, 15, 0.88);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+      backdrop-filter: blur(4px);
+    }
+
+    .loading-overlay.active { display: flex; }
+
+    .loading-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: #9d8fff;
+      letter-spacing: 0.06em;
+    }
+
+    .gc-genre-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 8px;
+    }
+
+    .gc-genre-item {
+      padding: 10px 12px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .gc-genre-name {
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .gc-genre-count {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.35);
+      white-space: nowrap;
+    }
+
+    .gc-toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: rgba(226, 75, 74, 0.15);
+      border: 1px solid rgba(226, 75, 74, 0.4);
+      color: #ffb4b3;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 100;
+      opacity: 0;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+      max-width: min(90vw, 480px);
+      text-align: center;
+    }
+
+    .gc-toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .gc-footer {
+      text-align: center;
+      padding: 0 24px 32px;
+      font-size: 11px;
+      color: #3d3a50;
+      letter-spacing: 0.06em;
+    }
+
+    @media (max-width: 640px) {
+      .gc-bar-item {
+        grid-template-columns: 1fr 46px;
+        grid-template-rows: auto auto;
+      }
+
+      .gc-bar-name { text-align: left; }
+      .gc-bar-track { grid-column: 1 / -1; }
+
+      .gc-model-row {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .gc-model-acc { text-align: left; }
+
+      .gc-metrics-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="gc-root">
+    <div class="gc-grid-bg"></div>
+    <div class="gc-glow gc-glow-a"></div>
+    <div class="gc-glow gc-glow-b"></div>
+
+    <div class="gc-shell">
+      <header class="gc-header">
+        <div class="gc-logo">
+          <div class="gc-logo-icon">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M3 14 Q5 8 7 12 Q9 16 11 8 Q13 0 15 6 Q17 10 18 8" stroke="white" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+            </svg>
+          </div>
+          <span class="gc-logo-text">Genre Classifier</span>
+        </div>
+        <div class="gc-header-meta">
+          <div class="gc-status">
+            <span class="gc-status-dot" id="statusDot"></span>
+            <span id="statusText">Connecting…</span>
+          </div>
+          <div class="gc-badge">Graduation Project</div>
+        </div>
+      </header>
+
+      <section class="gc-hero">
+        <h1 class="gc-title">Music Genre<br>Intelligence</h1>
+        <p class="gc-subtitle">
+          Multimodal AI — fusing audio spectrograms &amp; lyric semantics to classify music across 8 genres with 75.0% graduation accuracy.
+        </p>
+      </section>
+
+      <nav class="gc-tabs" role="tablist">
+        <button class="gc-tab active" data-tab="demo" role="tab" aria-selected="true">Try it live</button>
+        <button class="gc-tab" data-tab="results" role="tab" aria-selected="false">Model results</button>
+        <button class="gc-tab" data-tab="architecture" role="tab" aria-selected="false">Architecture</button>
+      </nav>
+
+      <main class="gc-content">
+        <!-- Demo tab -->
+        <div id="tab-demo" class="gc-panel active" role="tabpanel">
+          <div class="gc-section-label">Quick samples</div>
+          <div class="gc-samples-grid" id="samplesGrid"></div>
+
+          <div class="gc-input-area">
+            <div class="gc-input-label"><span></span>Upload audio (optional)</div>
+            <div class="gc-file-drop" id="audioDrop">
+              <div class="gc-file-icon">.mp3</div>
+              <div class="gc-file-text">Drop an <strong>MP3</strong> here or click to choose</div>
+            </div>
+            <div class="gc-row">
+              <span class="gc-mono" id="audioName">No file selected</span>
+              <button type="button" class="gc-btn-ghost" id="clearAudioBtn">Clear</button>
+            </div>
+            <input id="audioInput" type="file" accept="audio/mpeg,audio/mp3,.mp3" hidden />
+            <audio id="audioPlayer" class="gc-audio-player" controls></audio>
+          </div>
+
+          <div class="gc-input-area" style="position:relative;">
+            <div class="gc-input-label"><span></span>Paste lyrics</div>
+            <textarea class="gc-textarea" id="lyricsInput" rows="5" placeholder="Enter song lyrics here…&#10;e.g. &quot;I used to roll the dice, fear the devil's eyes…&quot;"></textarea>
+            <div class="gc-row">
+              <button type="button" class="gc-btn-ghost" id="lyricsUploadBtn">Upload TXT</button>
+              <span class="gc-mono" id="lyricsFileName">No file selected</span>
+            </div>
+            <input id="lyricsFileInput" type="file" accept=".txt,text/plain" hidden />
+            <div class="loading-overlay" id="loadingOverlay">
+              <div style="text-align:center;">
+                <div class="gc-waveform" id="waveform"></div>
+                <div class="loading-text">Analyzing…</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="gc-input-area">
+            <div class="gc-input-label"><span></span>Select AI model</div>
+            <select class="gc-select" id="modelSelect">
+              <option value="auto">Auto (choose best based on inputs)</option>
+              <option value="early_fusion_gated_mlp">Early Fusion — Gated MLP (75.0% acc)</option>
+              <option value="weighted_late_fusion_ensemble">Weighted Late Fusion — Ensemble (68.8% acc)</option>
+              <option value="lyric_mlp">Lyric Embedding MLP (61.3% acc)</option>
+              <option value="tfidf_svm">Lyric TF-IDF + SVM (58.8% acc)</option>
+              <option value="audio_mlp">Audio MLP (56.3% acc)</option>
+              <option value="cnn_audio_mel">CNN Audio — Mel Spectrogram (41.3% acc)</option>
+            </select>
+          </div>
+
+          <button class="gc-predict-btn" id="predictBtn">Classify Genre</button>
+
+          <div class="gc-result-card" id="resultCard">
+            <div class="gc-genre-icon" id="resultModality"></div>
+            <div class="gc-result-header">
+              <div>
+                <div class="gc-result-genre" id="resultGenre">—</div>
+                <div class="gc-result-desc" id="resultDesc"></div>
+              </div>
+              <div class="gc-confidence-ring">
+                <svg class="gc-ring-svg" width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+                  <circle class="gc-ring-bg" cx="36" cy="36" r="28"/>
+                  <circle class="gc-ring-fill" id="ringFill" cx="36" cy="36" r="28" stroke="url(#ringGrad)" stroke-dasharray="176" stroke-dashoffset="176"/>
+                  <defs>
+                    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#7b5fe8"/>
+                      <stop offset="100%" stop-color="#4ecdc4"/>
+                    </linearGradient>
+                  </defs>
+                </svg>
+                <div class="gc-ring-text">
+                  <div class="gc-ring-pct" id="ringPct">—</div>
+                  <div class="gc-ring-label">conf</div>
+                </div>
+              </div>
+            </div>
+            <div class="gc-bar-list" id="barList"></div>
+            <div class="gc-modality-chips" id="modalityChips"></div>
+          </div>
+        </div>
+
+        <!-- Results tab -->
+        <div id="tab-results" class="gc-panel" role="tabpanel">
+          <div class="gc-metrics-grid">
+            <div class="gc-metric-card">
+              <div class="gc-metric-val green" id="metricBestAcc">75.0%</div>
+              <div class="gc-metric-lbl">Best accuracy</div>
+            </div>
+            <div class="gc-metric-card">
+              <div class="gc-metric-val purple" id="metricF1">0.741</div>
+              <div class="gc-metric-lbl">F1-macro</div>
+            </div>
+            <div class="gc-metric-card">
+              <div class="gc-metric-val amber">8</div>
+              <div class="gc-metric-lbl">Genres</div>
+            </div>
+          </div>
+          <div class="gc-model-rows" id="modelRows"></div>
+        </div>
+
+        <!-- Architecture tab -->
+        <div id="tab-architecture" class="gc-panel" role="tabpanel">
+          <div class="gc-flow-wrapper">
+            <div class="gc-flow-title">Multimodal pipeline</div>
+            <svg viewBox="0 0 580 320" xmlns="http://www.w3.org/2000/svg" style="width:100%;min-width:480px;height:auto;" aria-label="Multimodal pipeline diagram">
+              <defs>
+                <marker id="arr" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M0,0 L8,4 L0,8 Z" fill="rgba(123,95,232,0.6)"/>
+                </marker>
+              </defs>
+              <rect x="10" y="60" width="90" height="44" rx="8" fill="rgba(123,95,232,0.15)" stroke="rgba(123,95,232,0.4)" stroke-width="1"/>
+              <text x="55" y="79" text-anchor="middle" fill="#c4b8ff" font-family="Syne,sans-serif" font-size="10" font-weight="600">MP3 Audio</text>
+              <text x="55" y="95" text-anchor="middle" fill="#7b5fe8" font-family="Syne,sans-serif" font-size="9">input</text>
+              <rect x="10" y="216" width="90" height="44" rx="8" fill="rgba(78,205,196,0.1)" stroke="rgba(78,205,196,0.35)" stroke-width="1"/>
+              <text x="55" y="235" text-anchor="middle" fill="#4ecdc4" font-family="Syne,sans-serif" font-size="10" font-weight="600">Lyrics</text>
+              <text x="55" y="251" text-anchor="middle" fill="#2a8f8a" font-family="Syne,sans-serif" font-size="9">text input</text>
+              <rect x="130" y="42" width="110" height="80" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
+              <text x="185" y="62" text-anchor="middle" fill="#9d9aae" font-family="Syne,sans-serif" font-size="9" font-weight="600" letter-spacing="1">AUDIO FEATURES</text>
+              <text x="185" y="78" text-anchor="middle" fill="#6b6880" font-family="Syne,sans-serif" font-size="8.5">MFCC · Chroma · Mel</text>
+              <text x="185" y="91" text-anchor="middle" fill="#6b6880" font-family="Syne,sans-serif" font-size="8.5">Spectral · Contrast</text>
+              <text x="185" y="104" text-anchor="middle" fill="#6b6880" font-family="Syne,sans-serif" font-size="8.5">3-segment pooling</text>
+              <text x="185" y="117" text-anchor="middle" fill="#6b6880" font-family="Syne,sans-serif" font-size="8.5">~461 dims</text>
+              <rect x="130" y="198" width="110" height="80" rx="8" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
+              <text x="185" y="218" text-anchor="middle" fill="#9d9aae" font-family="Syne,sans-serif" font-size="9" font-weight="600" letter-spacing="1">LYRIC FEATURES</text>
+              <text x="185" y="234" text-anchor="middle" fill="#6b6880" font-family="Syne,sans-serif" font-size="8.5">TF-IDF (5000d)</text>
+              <text x="185" y="247" text-anchor="middle" fill="#6b6880" font-family="Syne,sans-serif" font-size="8.5">MPNet embed (768d)</text>
+              <text x="185" y="260" text-anchor="middle" fill="#6b6880" font-family="Syne,sans-serif" font-size="8.5">Semantic vectors</text>
+              <text x="185" y="273" text-anchor="middle" fill="#6b6880" font-family="Syne,sans-serif" font-size="8.5">sentence-transformers</text>
+              <rect x="272" y="120" width="100" height="80" rx="8" fill="rgba(255,165,100,0.08)" stroke="rgba(255,165,100,0.3)" stroke-width="1"/>
+              <text x="322" y="143" text-anchor="middle" fill="#ffaa64" font-family="Syne,sans-serif" font-size="10" font-weight="700">EARLY</text>
+              <text x="322" y="158" text-anchor="middle" fill="#ffaa64" font-family="Syne,sans-serif" font-size="10" font-weight="700">FUSION</text>
+              <text x="322" y="176" text-anchor="middle" fill="#c87d3c" font-family="Syne,sans-serif" font-size="8.5">Gated concat</text>
+              <text x="322" y="191" text-anchor="middle" fill="#c87d3c" font-family="Syne,sans-serif" font-size="8.5">512 → 256 → 128</text>
+              <rect x="406" y="120" width="100" height="80" rx="8" fill="rgba(123,95,232,0.1)" stroke="rgba(123,95,232,0.35)" stroke-width="1"/>
+              <text x="456" y="143" text-anchor="middle" fill="#c4b8ff" font-family="Syne,sans-serif" font-size="10" font-weight="700">MLP</text>
+              <text x="456" y="158" text-anchor="middle" fill="#c4b8ff" font-family="Syne,sans-serif" font-size="10" font-weight="700">CLASSIFIER</text>
+              <text x="456" y="176" text-anchor="middle" fill="#8070c0" font-family="Syne,sans-serif" font-size="8.5">BatchNorm</text>
+              <text x="456" y="191" text-anchor="middle" fill="#8070c0" font-family="Syne,sans-serif" font-size="8.5">ReLU + Dropout</text>
+              <rect x="508" y="132" width="66" height="56" rx="8" fill="rgba(78,205,196,0.12)" stroke="rgba(78,205,196,0.4)" stroke-width="1"/>
+              <text x="541" y="154" text-anchor="middle" fill="#4ecdc4" font-family="Syne,sans-serif" font-size="10" font-weight="700">8</text>
+              <text x="541" y="168" text-anchor="middle" fill="#4ecdc4" font-family="Syne,sans-serif" font-size="9" font-weight="600">GENRES</text>
+              <text x="541" y="181" text-anchor="middle" fill="#2a8f8a" font-family="Syne,sans-serif" font-size="8">Softmax</text>
+              <line x1="100" y1="82" x2="129" y2="82" stroke="rgba(123,95,232,0.5)" stroke-width="1.5" marker-end="url(#arr)"/>
+              <line x1="100" y1="238" x2="129" y2="238" stroke="rgba(78,205,196,0.5)" stroke-width="1.5" marker-end="url(#arr)"/>
+              <path d="M240,82 Q260,82 260,160 L272,160" stroke="rgba(123,95,232,0.4)" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+              <path d="M240,238 Q260,238 260,160 L272,160" stroke="rgba(78,205,196,0.4)" stroke-width="1.5" fill="none" marker-end="url(#arr)"/>
+              <line x1="372" y1="160" x2="405" y2="160" stroke="rgba(255,165,100,0.5)" stroke-width="1.5" marker-end="url(#arr)"/>
+              <line x1="506" y1="160" x2="507" y2="160" stroke="rgba(123,95,232,0.5)" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <div class="gc-modality-chips" style="margin-top:16px;">
+            <div class="gc-chip audio">461 audio dims</div>
+            <div class="gc-chip lyric">768 lyric dims</div>
+            <div class="gc-chip fusion">Gated early fusion</div>
+          </div>
+          <div class="gc-input-area" style="margin-top:16px;">
+            <div class="gc-section-label">Dataset distribution</div>
+            <div class="gc-genre-grid" id="genreGrid"></div>
+          </div>
+        </div>
+      </main>
+
+      <footer class="gc-footer">
+        Multimodal Genre Classifier · CrossDataset evaluation · FastAPI + PyTorch
+      </footer>
+    </div>
+  </div>
+
+  <div class="gc-toast" id="toast" role="alert"></div>
+
+  <script>
+    const API_BASE = window.GC_API_BASE || window.location.origin;
+    const GENRES = ['BLUES','ELECTRONIC - EDM','HIP-HOP - RAP','JAZZ','METAL','POP','R&B - SOUL','ROCK'];
+
+    const GENRE_COLORS = {
+      'BLUES': ['rgba(24,95,165,0.25)','rgba(24,95,165,0.5)','#85b7eb'],
+      'ELECTRONIC - EDM': ['rgba(78,205,196,0.2)','rgba(78,205,196,0.5)','#4ecdc4'],
+      'HIP-HOP - RAP': ['rgba(255,165,100,0.2)','rgba(255,165,100,0.5)','#ffaa64'],
+      'JAZZ': ['rgba(186,117,23,0.2)','rgba(186,117,23,0.5)','#ef9f27'],
+      'METAL': ['rgba(226,75,74,0.2)','rgba(226,75,74,0.5)','#e24b4a'],
+      'POP': ['rgba(212,83,126,0.2)','rgba(212,83,126,0.5)','#d4537e'],
+      'R&B - SOUL': ['rgba(99,153,34,0.2)','rgba(99,153,34,0.5)','#97c459'],
+      'ROCK': ['rgba(123,95,232,0.2)','rgba(123,95,232,0.5)','#b8a8ff'],
+    };
+
+    const GENRE_DESCS = {
+      'BLUES': 'Expressive, emotive lyrics with pentatonic scales and call-response patterns',
+      'ELECTRONIC - EDM': 'Electronic production, synthesized textures, and high-energy beats',
+      'HIP-HOP - RAP': 'Rhythmic spoken word over beats — distinctive lyric velocity patterns',
+      'JAZZ': 'Sophisticated harmony, improvisation, and jazz-standard vocabulary',
+      'METAL': 'Aggressive distortion, fast tempos, and intense lyric themes',
+      'POP': 'Catchy melodic hooks, mainstream themes, and polished production',
+      'R&B - SOUL': 'Emotional vocal delivery, groove-based rhythms, and soul vocabulary',
+      'ROCK': 'Guitar-driven energy, verse-chorus structure, and diverse lyric themes',
+    };
+
+    const MODEL_META = {
+      'Early Fusion (Gated MLP)': { tag: 'Multimodal', desc: 'Gated concat of audio + lyric embeddings' },
+      'Weighted Late Fusion (Ensemble)': { tag: 'Multimodal', desc: 'Weighted ensemble of unimodal predictors' },
+      'Unimodal Lyric Embedding MLP': { tag: 'Lyrics', desc: 'MPNet sentence embeddings + MLP' },
+      'Unimodal TF-IDF + SVM': { tag: 'Lyrics', desc: 'Lexical bag-of-words with linear SVM' },
+      'Unimodal Audio MLP': { tag: 'Audio', desc: 'Hand-crafted acoustic feature vector' },
+      'Unimodal CNN Audio (Mel)': { tag: 'Audio', desc: 'Mel-spectrogram CNN classifier' },
+      'Fusion LogisticRegression': { tag: 'Multimodal', desc: 'Linear fusion baseline' },
+    };
+
+    const DEFAULT_SAMPLES = [
+      { name:'Eminem — Stan', genre:'HIP-HOP - RAP', lyrics:`My tea's gone cold I'm wondering why I got out of bed at all\nThe morning rain clouds up my window and I can't see at all\nAnd even if I could it'll all be gray, but your picture on my wall\nIt reminds me that it's not so bad, it's not so bad\n\nDear Slim, I wrote you but you still ain't called\nI left my cell, my pager, and my home phone at the bottom\nI sent two letters back in autumn, you must not-a got 'em` },
+      { name:'Metallica — Enter Sandman', genre:'METAL', lyrics:`Say your prayers little one, don't forget my son\nTo include everyone. I tuck you in, warm within\nKeep you free from sin, till the sandman he comes\n\nSleep with one eye open, gripping your pillow tight\nExit: light, enter: night, grain of sand\nExit: light, enter: night, take my hand\nOff to never-never land` },
+      { name:'Billie Holiday — Strange Fruit', genre:'JAZZ', lyrics:`Southern trees bear a strange fruit\nBlood on the leaves and blood at the root\nBlack bodies swinging in the southern breeze\nStrange fruit hanging from the poplar trees\n\nPastoral scene of the gallant south\nThe bulging eyes and the twisted mouth\nScent of magnolias, sweet and fresh\nThen the sudden smell of burning flesh` },
+      { name:'Daft Punk — One More Time', genre:'ELECTRONIC - EDM', lyrics:`One more time we're gonna celebrate\nOh yeah, alright, don't stop the dancing\nOne more time we're gonna celebrate\nOh yeah, alright, don't stop the dancing\n\nMusic's got me feeling so free\nCelebrate and dance so free\nOne more time\nMusic's got me feeling so free` },
+      { name:'B.B. King — Thrill Is Gone', genre:'BLUES', lyrics:`The thrill is gone, the thrill is gone away\nThe thrill is gone baby, the thrill is gone away\nYou know you done me wrong baby\nAnd you'll be sorry someday\n\nThe thrill is gone, it's gone away from me\nAlthough I'll still live on, but so lonely I'll be` },
+      { name:'Adele — Rolling In The Deep', genre:'POP', lyrics:`There's a fire starting in my heart\nReaching a fever pitch and it's bringing me out the dark\nFinally I can see you crystal clear\nGo ahead and sell me out and I'll lay your ship bare\n\nSee how I'll leave with every piece of you\nDon't underestimate the things that I will do\nThere's a fire starting in my heart` },
+      { name:'Marvin Gaye — What\'s Going On', genre:'R&B - SOUL', lyrics:`Mother, mother, there's too many of you crying\nBrother, brother, brother, there's far too many of you dying\nYou know we've got to find a way to bring some loving here today\n\nFather, father, we don't need to escalate\nWar is not the answer, for only love can conquer hate\nYou know we've got to find a way to bring some lovin' here today` },
+      { name:'Nirvana — Smells Like Teen Spirit', genre:'ROCK', lyrics:`Load up on guns and bring your friends\nIt's fun to lose and to pretend\nShe's over bored and self-assured\nOh no, I know a dirty word\n\nHello, hello, hello, how low\nWith the lights out, it's less dangerous\nHere we are now, entertain us\nI feel stupid and contagious` },
+    ];
+
+    let SAMPLES = [];
+    let MODELS = [];
+    let selectedSampleAudioUrl = null;
+    let selectedSampleBtn = null;
+    let toastTimer = null;
+
+    function getAbsoluteUrl(path) {
+      if (!path) return null;
+      return path.startsWith('http') ? path : `${API_BASE}${path}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 4500);
+    }
+
+    function setApiStatus(online) {
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      dot.classList.toggle('online', online);
+      dot.classList.toggle('offline', !online);
+      text.textContent = online ? 'API online' : 'API offline';
+    }
+
+    async function fetchJSON(path) {
+      const res = await fetch(`${API_BASE}${path}`);
+      if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+      return res.json();
+    }
+
+    function safePct(p) {
+      return Math.max(0, Math.min(1, Number(p || 0)));
+    }
+
+    function switchTab(name, button) {
+      document.querySelectorAll('.gc-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.gc-tab').forEach(t => {
+        t.classList.remove('active');
+        t.setAttribute('aria-selected', 'false');
+      });
+      const panel = document.getElementById('tab-' + name);
+      if (panel) panel.classList.add('active');
+      const tab = button || document.querySelector(`.gc-tab[data-tab="${name}"]`);
+      if (tab) {
+        tab.classList.add('active');
+        tab.setAttribute('aria-selected', 'true');
+      }
+    }
+
+    function clearAudioSample() {
+      selectedSampleAudioUrl = null;
+      if (selectedSampleBtn) {
+        selectedSampleBtn.classList.remove('selected');
+        selectedSampleBtn = null;
+      }
+      const player = document.getElementById('audioPlayer');
+      const audioInput = document.getElementById('audioInput');
+      if (player.src && player.src.startsWith('blob:')) URL.revokeObjectURL(player.src);
+      player.style.display = 'none';
+      player.src = '';
+      audioInput.value = '';
+      document.getElementById('audioName').textContent = 'No file selected';
+      document.getElementById('resultCard').classList.remove('visible');
+    }
+
+    function handleLyricsFile(file) {
+      const fileNameEl = document.getElementById('lyricsFileName');
+      const lyricsInput = document.getElementById('lyricsInput');
+      if (!file) {
+        fileNameEl.textContent = 'No file selected';
+        return;
+      }
+      fileNameEl.textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = () => { lyricsInput.value = reader.result || ''; };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function selectSample(s, btn) {
+      document.getElementById('audioInput').value = '';
+      selectedSampleAudioUrl = s.audio_url || null;
+      document.getElementById('lyricsInput').value = s.lyrics || '';
+
+      if (selectedSampleBtn) selectedSampleBtn.classList.remove('selected');
+      if (btn) {
+        btn.classList.add('selected');
+        selectedSampleBtn = btn;
+      }
+
+      const player = document.getElementById('audioPlayer');
+      if (selectedSampleAudioUrl) {
+        player.src = getAbsoluteUrl(selectedSampleAudioUrl);
+        player.style.display = 'block';
+        document.getElementById('audioName').textContent = s.name || 'Sample audio';
+      } else {
+        player.style.display = 'none';
+        player.src = '';
+        document.getElementById('audioName').textContent = 'Lyrics only sample';
+      }
+    }
+
+    function buildSamples() {
+      const grid = document.getElementById('samplesGrid');
+      grid.innerHTML = '';
+      SAMPLES.forEach(s => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gc-sample-btn';
+        const shortName = s.name.includes('—') ? s.name.split('—')[0].trim() : s.name.split(' sample')[0];
+        btn.innerHTML = `<div class="gc-sample-name">${shortName}</div><div class="gc-sample-genre">${s.genre}</div>`;
+        btn.onclick = () => {
+          selectSample(s, btn);
+          setTimeout(runPrediction, 150);
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function buildWaveform() {
+      const wf = document.getElementById('waveform');
+      wf.innerHTML = '';
+      for (let i = 0; i < 18; i++) {
+        const b = document.createElement('div');
+        b.className = 'gc-wave-bar';
+        b.style.height = (12 + Math.random() * 32) + 'px';
+        b.style.animationDelay = (i * 0.07) + 's';
+        wf.appendChild(b);
+      }
+    }
+
+    function buildModelRows() {
+      const container = document.getElementById('modelRows');
+      container.innerHTML = '';
+      if (!MODELS.length) {
+        container.innerHTML = '<div style="text-align:center;color:#5a5770;font-size:13px;padding:24px;">Start the API to load model results.</div>';
+        return;
+      }
+      MODELS.forEach(m => {
+        const row = document.createElement('div');
+        row.className = 'gc-model-row' + (m.best ? ' best' : '');
+        const pct = Math.max(8, ((m.acc - 40) / 40) * 100).toFixed(0);
+        const barColor = m.best
+          ? 'linear-gradient(90deg,#4ecdc4,#7b5fe8)'
+          : 'linear-gradient(90deg,#7b5fe8,#534ab7)';
+        row.innerHTML = `
+          <div>
+            <div class="gc-model-name">${m.name}${m.best ? ' <span style="font-size:10px;color:#4ecdc4;">★</span>' : ''}</div>
+            <div class="gc-model-tag">${m.tag}</div>
+          </div>
+          <div>
+            <div class="gc-model-bar-track">
+              <div class="gc-model-bar-fill" style="width:${pct}%;background:${barColor};"></div>
+            </div>
+            <div class="gc-model-desc">${m.desc}</div>
+          </div>
+          <div class="gc-model-acc ${m.best ? 'best' : ''}">${m.acc.toFixed(1)}%</div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function buildGenreGrid() {
+      const grid = document.getElementById('genreGrid');
+      grid.innerHTML = '';
+      GENRES.forEach(g => {
+        const c = GENRE_COLORS[g];
+        const d = document.createElement('div');
+        d.className = 'gc-genre-item';
+        d.style.cssText = `background:${c[0]};border:1px solid ${c[1]};`;
+        d.dataset.genre = g;
+        d.innerHTML = `<span class="gc-genre-name" style="color:${c[2]};">${g}</span><span class="gc-genre-count">—</span>`;
+        grid.appendChild(d);
+      });
+    }
+
+    function updateModalityChips(modality) {
+      const chips = document.getElementById('modalityChips');
+      chips.innerHTML = '';
+      const m = (modality || '').toLowerCase();
+      if (m.includes('lyric') || m.includes('multimodal')) {
+        chips.innerHTML += '<div class="gc-chip lyric">Lyrics NLP</div>';
+      }
+      if (m.includes('audio') || m.includes('multimodal')) {
+        chips.innerHTML += '<div class="gc-chip audio">Audio MFCCs</div>';
+      }
+      if (m.includes('multimodal') || m.includes('fusion')) {
+        chips.innerHTML += '<div class="gc-chip fusion">Early Fusion</div>';
+      }
+    }
+
+    async function loadSampleAudioList() {
+      try {
+        const res = await fetchJSON('/api/samples');
+        const list = Array.isArray(res.samples) ? res.samples : [];
+        SAMPLES = list.length ? list : DEFAULT_SAMPLES;
+      } catch {
+        SAMPLES = DEFAULT_SAMPLES;
+      }
+      buildSamples();
+    }
+
+    async function runPrediction() {
+      const text = document.getElementById('lyricsInput').value.trim();
+      const audioFile = document.getElementById('audioInput').files?.[0] || null;
+      if (!text && !audioFile && !selectedSampleAudioUrl) {
+        document.getElementById('lyricsInput').focus();
+        showToast('Add lyrics, upload audio, or pick a sample.');
+        return;
+      }
+
+      const overlay = document.getElementById('loadingOverlay');
+      const btn = document.getElementById('predictBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="gc-spinner"></span>Classifying…';
+      overlay.classList.add('active');
+
+      try {
+        const fd = new FormData();
+        if (text) fd.append('text', text);
+        fd.append('top_k', '6');
+        fd.append('model_type', document.getElementById('modelSelect').value);
+
+        if (audioFile) {
+          fd.append('audio', audioFile, audioFile.name);
+        } else if (selectedSampleAudioUrl) {
+          const sampleUrl = getAbsoluteUrl(selectedSampleAudioUrl);
+          const sampleRes = await fetch(sampleUrl);
+          if (!sampleRes.ok) throw new Error(`Failed to load sample audio: ${sampleRes.status}`);
+          const sampleBlob = await sampleRes.blob();
+          const sampleName = sampleUrl.split('/').pop() || 'sample.mp3';
+          fd.append('audio', sampleBlob, sampleName);
+        }
+
+        const res = await fetch(`${API_BASE}/api/predict`, { method: 'POST', body: fd });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(errText || `Predict failed: ${res.status}`);
+        }
+        const data = await res.json();
+
+        const genre = data.label;
+        const conf = safePct(data.confidence);
+        const topK = Array.isArray(data.top_k) ? data.top_k : [];
+
+        document.getElementById('resultGenre').textContent = genre;
+        document.getElementById('resultDesc').textContent = GENRE_DESCS[genre] || '';
+        document.getElementById('resultModality').textContent = data.modality || 'Prediction';
+        updateModalityChips(data.modality);
+
+        const pct = Math.round(conf * 100);
+        document.getElementById('ringPct').textContent = pct + '%';
+        const circumference = 176;
+        document.getElementById('ringFill').style.strokeDashoffset = circumference - (conf * circumference);
+
+        const barList = document.getElementById('barList');
+        barList.innerHTML = '';
+        topK.slice(0, 6).forEach((it, i) => {
+          const g = it.genre;
+          const p = safePct(it.prob);
+          const isTop = i === 0;
+          const c = GENRE_COLORS[g] || ['rgba(255,255,255,0.02)','rgba(255,255,255,0.12)','#e8e6f0'];
+          const barPct = Math.round(p * 100);
+          const row = document.createElement('div');
+          row.className = 'gc-bar-item';
+          row.innerHTML = `
+            <div class="gc-bar-name ${isTop ? 'top' : ''}">${g}</div>
+            <div class="gc-bar-track"><div class="gc-bar-fill" style="width:0%;background:${isTop ? c[1] : 'rgba(255,255,255,0.12)'};" data-target="${barPct}"></div></div>
+            <div class="gc-bar-pct ${isTop ? 'top' : ''}">${barPct}%</div>
+          `;
+          barList.appendChild(row);
+        });
+
+        document.getElementById('resultCard').classList.add('visible');
+        requestAnimationFrame(() => {
+          document.querySelectorAll('.gc-bar-fill').forEach(el => {
+            el.style.width = el.dataset.target + '%';
+          });
+        });
+      } catch (e) {
+        console.error(e);
+        showToast('Backend unavailable. Run: uvicorn api_server:app --port 8000');
+      } finally {
+        overlay.classList.remove('active');
+        btn.disabled = false;
+        btn.innerHTML = 'Classify Genre';
+      }
+    }
+
+    function setupAudioDrop() {
+      const drop = document.getElementById('audioDrop');
+      const input = document.getElementById('audioInput');
+      const name = document.getElementById('audioName');
+      const player = document.getElementById('audioPlayer');
+
+      function setFile(f) {
+        selectedSampleAudioUrl = null;
+        if (selectedSampleBtn) {
+          selectedSampleBtn.classList.remove('selected');
+          selectedSampleBtn = null;
+        }
+        if (!f) {
+          name.textContent = 'No file selected';
+          player.style.display = 'none';
+          player.src = '';
+          return;
+        }
+        name.textContent = f.name;
+        if (player.src && player.src.startsWith('blob:')) URL.revokeObjectURL(player.src);
+        player.src = URL.createObjectURL(f);
+        player.style.display = 'block';
+      }
+
+      drop.addEventListener('click', () => input.click());
+      input.addEventListener('change', () => setFile(input.files?.[0] || null));
+      drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragover'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
+      drop.addEventListener('drop', e => {
+        e.preventDefault();
+        drop.classList.remove('dragover');
+        const f = e.dataTransfer?.files?.[0];
+        if (!f) return;
+        input.files = e.dataTransfer.files;
+        setFile(f);
+      });
+    }
+
+    async function bootstrapBackendData() {
+      try {
+        await fetchJSON('/api/health');
+        setApiStatus(true);
+
+        const res = await fetchJSON('/api/results');
+        const models = Array.isArray(res.models) ? res.models : [];
+        MODELS = models.map(m => {
+          const meta = MODEL_META[m.model] || { tag: 'Model', desc: 'CrossDataset evaluation' };
+          return {
+            name: m.model || 'Model',
+            tag: meta.tag,
+            desc: meta.desc,
+            acc: Number(m.accuracy || 0) * 100,
+            f1: Number(m.f1_macro || 0),
+            best: false,
+          };
+        }).sort((a, b) => b.acc - a.acc);
+
+        if (MODELS.length) {
+          MODELS[0].best = true;
+          document.getElementById('metricBestAcc').textContent = MODELS[0].acc.toFixed(1) + '%';
+          document.getElementById('metricF1').textContent = MODELS[0].f1.toFixed(3);
+        }
+        buildModelRows();
+
+        const st = await fetchJSON('/api/stats');
+        const per = st?.main?.per_genre || {};
+        document.querySelectorAll('#genreGrid [data-genre]').forEach(el => {
+          const g = el.dataset.genre;
+          const count = per[g];
+          const right = el.querySelector('.gc-genre-count');
+          if (right) right.textContent = typeof count === 'number' ? `${count} songs` : '—';
+        });
+      } catch {
+        setApiStatus(false);
+        buildModelRows();
+      }
+    }
+
+    document.querySelectorAll('.gc-tab').forEach(tab => {
+      tab.addEventListener('click', () => switchTab(tab.dataset.tab, tab));
+    });
+
+    document.getElementById('predictBtn').addEventListener('click', runPrediction);
+    document.getElementById('clearAudioBtn').addEventListener('click', () => {
+      clearAudioSample();
+      document.getElementById('lyricsInput').value = '';
+      document.getElementById('lyricsFileName').textContent = 'No file selected';
+    });
+    document.getElementById('lyricsUploadBtn').addEventListener('click', () => {
+      document.getElementById('lyricsFileInput').click();
+    });
+    document.getElementById('lyricsFileInput').addEventListener('change', e => {
+      handleLyricsFile(e.target.files?.[0] || null);
+    });
+
+    buildWaveform();
+    buildGenreGrid();
+    setupAudioDrop();
+    loadSampleAudioList();
+    bootstrapBackendData();
+  </script>
+</body>
+</html>

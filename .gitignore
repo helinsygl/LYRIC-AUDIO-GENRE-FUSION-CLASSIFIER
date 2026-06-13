@@ -1,0 +1,117 @@
+# ─── Sanal ortam ───────────────────────────────────────────────────────────────
+venv/
+.venv/
+env/
+.env/
+
+# ─── Python önbellek & derleme ─────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# ─── Veri setleri (Google Drive'dan indirilir) ─────────────────────────────────
+# ~13 GB — MP3 + şarkı sözü dosyaları
+datasets/
+datasets_old/
+Audio_Lyrics_Dataset/
+Audio_Lyrics_Dataset.zip
+dataset.csv
+*.csv.bak
+
+# Ham ses & medya dosyaları (repo dışına taşınmış olsa bile)
+*.mp3
+*.wav
+*.flac
+*.ogg
+*.m4a
+*.aac
+*.wma
+
+# ─── Model çıktıları & artefaktlar (Google Drive'dan indirilir) ───────────────
+# ~750 MB+ — features_cache.pkl, eğitilmiş modeller, grafikler
+outputs/
+outputs_old/
+outputs_v1_67.5acc/
+outputs_v2_71.25acc/
+outputs_v3_71.25acc/
+outputs_v4_75acc/
+outputs_v*.zip
+
+# Model & feature dosyaları (outputs dışında kalırsa)
+*.pkl
+*.pickle
+*.joblib
+*.pt
+*.pth
+*.onnx
+*.h5
+*.keras
+*.safetensors
+features_cache*.pkl
+
+# ─── Arşiv dosyaları ───────────────────────────────────────────────────────────
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+# ─── ML / NLP model önbellekleri ───────────────────────────────────────────────
+.cache/
+.huggingface/
+transformers_cache/
+sentence_transformers/
+torch_cache/
+checkpoints/
+runs/
+wandb/
+mlruns/
+lightning_logs/
+tensorboard/
+
+# ─── Geçici & runtime dosyaları ────────────────────────────────────────────────
+upload_*
+*.tmp
+*.temp
+*.log
+*.swp
+*~
+
+# ─── Jupyter ───────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# ─── IDE & işletim sistemi ─────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.code-workspace
+
+# ─── Gizli anahtarlar ──────────────────────────────────────────────────────────
+.env.*
+!.env.example
+secrets/
+credentials.json
+*.pem
+
+# ─── Diğer projelerden taşınan klasörler ───────────────────────────────────────
+Scoliosis_Posture_Disorder_Analysis/
